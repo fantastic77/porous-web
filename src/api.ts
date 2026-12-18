@@ -126,7 +126,11 @@ export interface MulchHeatSolution {
   rejected_steps: number;
   mean_iterations: number;
   elapsed: number;
+  result_file: string | null;   // збережений Excel-файл (див. resultUrl)
 }
+
+/** Адреса для завантаження збереженого Excel-файлу результатів. */
+export const resultUrl = (name: string) => `/api/results/${encodeURIComponent(name)}`;
 
 export function solveMulchHeat(problem: MulchHeatProblem): Promise<MulchHeatSolution> {
   return postJson<MulchHeatSolution>("/api/mulch/heat", problem);
@@ -134,9 +138,58 @@ export function solveMulchHeat(problem: MulchHeatProblem): Promise<MulchHeatSolu
 
 // --- Зв'язане тепло- і вологоперенесення під мульчею ----------------------
 
+export interface SoilProperties {
+  theta_r: number;
+  theta_sat: number;
+  a: number;          // 1/м
+  n: number;
+  k_sat: number;      // м/добу
+  b1: number;         // λ_s = b1 + b2 θ + b3 √θ, Вт/(м·К)
+  b2: number;
+  b3: number;
+  rho_c_sk: number;   // МДж/(м³·К)
+}
+
+export interface MulchProperties {
+  porosity: number;
+  lambda_dry: number;
+  lambda_wet: number;
+  pore_size: number;  // м
+  emissivity: number;
+  tortuosity: number;
+  sorption_a: number;
+  sorption_b: number;
+  x_max: number;
+  constant_conductivity: number | null;
+}
+
+export interface Numerics {
+  dt_init: number;
+  dt_min: number;
+  dt_max: number;
+  tol: number;
+  max_iter: number;
+}
+
 export interface MulchCoupledProblem extends MulchHeatProblem {
   h_bottom: number;
   aerodynamic_resistance: number;
+  soil: SoilProperties;
+  mulch_properties: MulchProperties | null;   // null — табличні для вибраного матеріалу
+  numerics: Numerics;
+}
+
+export interface Presets {
+  soils: Record<string, { name: string; theta_r: number; theta_sat: number; a: number;
+    n: number; k_sat: number }>;
+  thermal: Record<string, { name: string; b1: number; b2: number; b3: number }>;
+  mulches: Record<string, MulchProperties & { name: string }>;
+}
+
+export async function getPresets(): Promise<Presets> {
+  const response = await fetch("/api/presets");
+  if (!response.ok) throw new Error(`Помилка сервера (${response.status})`);
+  return response.json();
 }
 
 export interface MulchCoupledSolution extends MulchHeatSolution {

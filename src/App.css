@@ -145,3 +145,54 @@ table.compare { width: 100%; border-collapse: collapse; margin-top: 12px; font-v
 .section-header h3 { margin: 0; }
 .section-header select { width: auto; padding: 3px 6px; }
 .panel > h3 { font-size: 1rem; margin: 22px 0 6px; }
+
+/* --- додаткові параметри ------------------------------------------------ */
+details.advanced {
+  border: 1px solid #eaeef2;
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+}
+details.advanced[open] { padding-bottom: 4px; }
+details.advanced summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.92rem;
+  margin-bottom: 4px;
+}
+details.advanced[open] summary { margin-bottom: 10px; }
+.badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: #fff8c5;
+  color: #7d4e00;
+  border-radius: 10px;
+  padding: 1px 8px;
+  margin-left: 8px;
+}
+.checkbox { display: flex; gap: 8px; align-items: center; font-size: 0.85rem; margin: 4px 0 10px; }
+input[type="text"] {
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid #d1d9e0;
+  border-radius: 6px;
+  width: 100%;
+}
+.table-scroll { overflow-x: auto; }
+.compare td:not(:first-child), .compare th { white-space: nowrap; }
+
+/* --- завантаження результатів ------------------------------------------- */
+a.button-link {
+  display: inline-block;
+  padding: 6px 12px;
+  border: 1px solid #d1d9e0;
+  border-radius: 6px;
+  background: #f6f8fa;
+  color: #1f2328;
+  text-decoration: none;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+a.button-link:hover { background: #eaeef2; }
+a.link { color: #1f6feb; text-decoration: none; padding: 2px 6px; }
+.results .panel-header { margin-bottom: 14px; gap: 12px; }

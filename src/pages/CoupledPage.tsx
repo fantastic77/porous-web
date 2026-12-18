@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import {
-  MATERIAL_NAMES, solveMulchCoupled, type MulchCoupledProblem, type MulchCoupledSolution,
+  MATERIAL_NAMES, resultUrl, getPresets, solveMulchCoupled,
+  type MulchCoupledProblem, type MulchCoupledSolution, type Presets,
 } from "../api";
+import AdvancedSettings, { soilPresetKey } from "../components/AdvancedSettings";
 import MulchForm from "../components/MulchForm";
 import RunsChart, { type RunCurve } from "../components/RunsChart";
 import SolutionChart from "../components/SolutionChart";
@@ -31,12 +33,23 @@ const FIELD_SCENARIO: MulchCoupledProblem = {
   output_interval_minutes: 30,
   profile_interval_hours: 1,
   series_depths: [0.05],
+  // суглинок (розд. 5 статті)
+  soil: {
+    theta_r: 0.078, theta_sat: 0.43, a: 3.6, n: 1.56, k_sat: 0.2496,
+    b1: 0.243, b2: 0.393, b3: 1.534, rho_c_sk: 2.0,
+  },
+  mulch_properties: null,
+  numerics: { dt_init: 60, dt_min: 0.5, dt_max: 900, tol: 1e-7, max_iter: 30 },
 };
+
+/** Кольори для кривих температури на кількох глибинах. */
+const DEPTH_COLORS = ["#1f6feb", "#8250df", "#1a7f37", "#0a7c8c", "#bc4c00"];
 
 /** Підсумок розрахунку для таблиці й графіка порівняння. */
 interface Run {
   id: number;
   label: string;
+  resultFile: string | null;
   bare: boolean;
   depthCm: number;
   E: number;
@@ -57,9 +70,17 @@ const f = (v: number, digits = 2) =>
   (Number.isFinite(v) ? (Math.abs(v) < 0.5 * 10 ** -digits ? 0 : v).toFixed(digits) : "—");
 const cm = (m: number) => Number((m * 100).toPrecision(6));
 
-function describe(problem: MulchCoupledProblem): string {
-  if (problem.material === "none" || problem.thickness === 0) return "Без мульчі";
-  return `${MATERIAL_NAMES[problem.material]} ${cm(problem.thickness)} см`;
+/** Підпис розрахунку: мульча (* — змінені властивості) і ґрунт, якщо не суглинок. */
+function describe(problem: MulchCoupledProblem, presets: Presets | null): string {
+  const mulch = problem.material === "none" || problem.thickness === 0
+    ? "Без мульчі"
+    : `${MATERIAL_NAMES[problem.material]}${problem.mulch_properties ? "*" : ""} ${cm(problem.thickness)} см`;
+  const key = soilPresetKey(problem, presets);
+  const thermalDefault = problem.soil.b1 === 0.243 && problem.soil.b2 === 0.393
+    && problem.soil.b3 === 1.534 && problem.soil.rho_c_sk === 2.0;
+  if (key === "loam" && thermalDefault) return mulch;
+  const soil = key && presets ? presets.soils[key].name.toLowerCase() : "власний ґрунт";
+  return `${mulch} · ${soil}${thermalDefault ? "" : "*"}`;
 }
 
 const profileTimeLabel = (t: number) => {
@@ -82,6 +103,17 @@ export default function CoupledPage() {
   const [seconds, setSeconds] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [profileField, setProfileField] = useState<"T" | "theta">("theta");
+  const [presets, setPresets] = useState<Presets | null>(null);
+
+  // Табличні властивості ґрунтів і матеріалів — з сервера
+  useEffect(() => {
+    getPresets().then(setPresets).catch(() => setPresets(null));
+  }, []);
+
+  // Зі зміною матеріалу власні властивості мульчі скидаються до табличних
+  const changeProblem = (next: MulchCoupledProblem) => {
+    setProblem(next.material !== problem.material ? { ...next, mulch_properties: null } : next);
+  };
 
   // Лічильник секунд під час розрахунку
   useEffect(() => {
@@ -102,7 +134,8 @@ export default function CoupledPage() {
       const s = result.summary;
       setRuns((previous) => [...previous, {
         id: Date.now(),
-        label: describe(problem),
+        resultFile: result.result_file,
+        label: describe(problem, presets),
         bare: problem.material === "none" || problem.thickness === 0,
         depthCm: cm(problem.series_depths[0] ?? 0),
         E: s.evaporation_total,
@@ -132,8 +165,8 @@ export default function CoupledPage() {
     ...(hasMulch ? [{ name: "T_m (поверхня мульчі)", values: solution.mulch_surface_temperature,
       color: "#d4a72c" }] : []),
     { name: "T(0) (поверхня ґрунту)", values: solution.surface_temperature, color: "#cf222e", width: 2 },
-    ...solution.series.map((s) => ({
-      name: `T на ${cm(s.depth)} см`, values: s.T, color: "#1f6feb", width: 2,
+    ...solution.series.map((s, j) => ({
+      name: `T на ${cm(s.depth)} см`, values: s.T, color: DEPTH_COLORS[j % DEPTH_COLORS.length], width: 2,
     })),
   ] : [];
 
@@ -144,8 +177,10 @@ export default function CoupledPage() {
   return (
     <main>
       <aside className="panel">
-        <MulchForm problem={problem} onChange={setProblem} onSubmit={run} loading={loading}
-          loadingText={`Розрахунок… ${seconds} с`} />
+        <MulchForm problem={problem} onChange={changeProblem} onSubmit={run} loading={loading}
+          loadingText={`Розрахунок… ${seconds} с`}>
+          <AdvancedSettings problem={problem} onChange={setProblem} presets={presets} />
+        </MulchForm>
         <button type="button" className="secondary" onClick={() => setProblem(FIELD_SCENARIO)}>
           Польовий сценарій статті
         </button>
@@ -157,7 +192,14 @@ export default function CoupledPage() {
 
       <section className="results-column">
         <div className="panel results">
-          <h2>Результати{solved && `: ${describe(solved)}`}</h2>
+          <div className="panel-header">
+            <h2>Результати{solved && `: ${describe(solved, presets)}`}</h2>
+            {solution?.result_file && (
+              <a className="button-link" href={resultUrl(solution.result_file)} download>
+                Завантажити Excel
+              </a>
+            )}
+          </div>
           {error && <pre className="error">{error}</pre>}
           {!solution && !error && (
             <p className="placeholder">Задайте параметри й натисніть «Розрахувати».</p>
@@ -233,11 +275,12 @@ export default function CoupledPage() {
               <h2>Порівняння розрахунків</h2>
               <button type="button" className="secondary" onClick={() => setRuns([])}>Очистити</button>
             </div>
+            <div className="table-scroll">
             <table className="compare">
               <thead>
                 <tr>
                   <th>Випадок</th><th>E, мм</th><th>↓ 1 доба, %</th><th>↓ за період, %</th>
-                  <th>Розмах T, К</th><th>T(0), °C</th><th>R_T, м²·К/Вт</th><th>Кроків</th><th></th>
+                  <th>Розмах T, К*</th><th>T(0), °C</th><th>R_T, м²·К/Вт</th><th>Кроків</th><th></th>
                 </tr>
               </thead>
               <tbody>
@@ -247,11 +290,15 @@ export default function CoupledPage() {
                     <td>{f(r.E)}</td>
                     <td>{r.bare ? "—" : f(reduction(r.E1, bareRun?.E1), 1)}</td>
                     <td>{r.bare ? "—" : f(reduction(r.E, bareRun?.E), 1)}</td>
-                    <td>{f(r.range)} <small>({r.depthCm} см)</small></td>
+                    <td title={`на глибині ${r.depthCm} см`}>{f(r.range)}</td>
                     <td>{f(r.t0Min, 1)}…{f(r.t0Max, 1)}</td>
                     <td>{f(r.rMin, 3)}…{f(r.rMax, 3)}</td>
                     <td>{r.steps}</td>
                     <td>
+                      {r.resultFile && (
+                        <a className="link" href={resultUrl(r.resultFile)} download
+                          title="Завантажити Excel">⬇</a>
+                      )}
                       <button type="button" className="link"
                         onClick={() => setRuns(runs.filter((x) => x.id !== r.id))}>✕</button>
                     </td>
@@ -259,10 +306,11 @@ export default function CoupledPage() {
                 ))}
               </tbody>
             </table>
+            </div>
             <p className="meta">
               Зниження випаровування — відносно розрахунку «Без мульчі» в цій таблиці
               {bareRun ? "" : " (додайте його, щоб побачити відсотки)"}.
-              Розмах T, T(0) і R_T — за останню добу.
+              Розмах T (* — на першій із глибин графіка), T(0) і R_T — за останню добу.
             </p>
             <h3>Сумарне випаровування</h3>
             <RunsChart runs={curves} yLabel="E, мм" />

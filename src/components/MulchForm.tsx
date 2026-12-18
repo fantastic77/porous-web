@@ -1,4 +1,4 @@
-import type { FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { MATERIAL_NAMES, type MulchHeatProblem, type MulchMaterial, type Scheme } from "../api";
 import NumberField from "./NumberField";
 
@@ -8,6 +8,38 @@ interface MulchFormProps<P extends MulchHeatProblem> {
   onSubmit: () => void;
   loading: boolean;
   loadingText?: string;     // напис на кнопці під час розрахунку
+  children?: ReactNode;     // додаткові розділи форми (перед кнопкою)
+}
+
+/** Поле для списку глибин у сантиметрах: «5, 10, 20». */
+function DepthsField({ depths, onChange }: { depths: number[]; onChange: (d: number[]) => void }) {
+  const format = (d: number[]) => d.map((v) => scale(v, 100)).join(", ");
+  const read = (value: string) => value.split(/[,;\s]+/).filter(Boolean).map(Number);
+  const [text, setText] = useState(format(depths));
+
+  // Оновлюємо текст, лише якщо глибини змінено ззовні (напр., скинуто до сценарію)
+  useEffect(() => {
+    const current = read(text).map((v) => v / 100);
+    const same = current.length === depths.length
+      && current.every((v, i) => Math.abs(v - depths[i]) < 1e-12);
+    if (!same) setText(format(depths));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [depths]);
+
+  const parse = (value: string) => {
+    setText(value);
+    const parts = read(value);
+    if (parts.length > 0 && parts.length <= 5 && parts.every((v) => Number.isFinite(v) && v >= 0)) {
+      onChange(parts.map((v) => v / 100));
+    }
+  };
+
+  return (
+    <label className="field" title="До 5 глибин через кому">
+      <span className="field-label">Глибини для графіка, см</span>
+      <input type="text" value={text} onChange={(e) => parse(e.target.value)} />
+    </label>
+  );
 }
 
 /** Множення без «хвостів» на кшталт 7.000000000000001 (для переведення м → см, мм). */
@@ -19,7 +51,7 @@ const scale = (v: number, factor: number) => Number((v * factor).toPrecision(10)
  * форма показує і їх.
  */
 export default function MulchForm<P extends MulchHeatProblem>({
-  problem, onChange, onSubmit, loading, loadingText = "Розрахунок…",
+  problem, onChange, onSubmit, loading, loadingText = "Розрахунок…", children,
 }: MulchFormProps<P>) {
   const set = <K extends keyof P>(key: K) =>
     (value: P[K]) => onChange({ ...problem, [key]: value });
@@ -81,7 +113,7 @@ export default function MulchForm<P extends MulchHeatProblem>({
       </section>
 
       <section>
-        <h3>Ґрунт (суглинок) і сітка</h3>
+        <h3>{coupled ? "Ґрунт і сітка" : "Ґрунт (суглинок) і сітка"}</h3>
         <div className="row">
           <NumberField label="Глибина L_s, м" value={problem.depth} min={0} onChange={set("depth")} />
           <NumberField label={coupled ? "h(0) на старті, м" : "Напір h на поверхні, м"}
@@ -118,8 +150,7 @@ export default function MulchForm<P extends MulchHeatProblem>({
         <div className="row">
           <NumberField label="Тривалість, діб" value={problem.days} min={0} max={coupled ? 15 : 30}
             onChange={set("days")} />
-          <NumberField label="Глибина для графіка, см" value={scale(problem.series_depths[0] ?? 0, 100)}
-            min={0} onChange={(v) => set("series_depths")([v / 100])} />
+          <DepthsField depths={problem.series_depths} onChange={(d) => set("series_depths")(d)} />
         </div>
         <label className="field">
           <span className="field-label">Схема за часом</span>
@@ -129,6 +160,8 @@ export default function MulchForm<P extends MulchHeatProblem>({
           </select>
         </label>
       </section>
+
+      {children}
 
       <button type="submit" disabled={loading}>
         {loading ? loadingText : "Розрахувати"}

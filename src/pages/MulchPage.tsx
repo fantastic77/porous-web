@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  MATERIAL_NAMES, solveMulchHeat, type MulchHeatProblem, type MulchHeatSolution,
+  MATERIAL_NAMES, resultUrl, solveMulchHeat, type MulchHeatProblem, type MulchHeatSolution,
 } from "../api";
 import MulchForm from "../components/MulchForm";
 import SolutionChart from "../components/SolutionChart";
@@ -34,6 +34,7 @@ const FIELD_SCENARIO: MulchHeatProblem = {
 interface RunSummary {
   id: number;
   label: string;
+  resultFile: string | null;
   depthCm: number;
   rMin: number;
   rMax: number;
@@ -76,6 +77,7 @@ export default function MulchPage() {
       const s = result.summary;
       setRuns((previous) => [...previous, {
         id: Date.now(),
+        resultFile: result.result_file,
         label: describe(problem),
         depthCm: Number(((problem.series_depths[0] ?? 0) * 100).toPrecision(6)),
         rMin: s.thermal_resistance_min,
@@ -101,8 +103,9 @@ export default function MulchPage() {
     ...(hasMulch ? [{ name: "T_m (поверхня мульчі)", values: solution.mulch_surface_temperature,
       color: "#d4a72c" }] : []),
     { name: "T(0) (поверхня ґрунту)", values: solution.surface_temperature, color: "#cf222e", width: 2 },
-    ...solution.series.map((s) => ({
-      name: `T на ${Number((s.depth * 100).toPrecision(6))} см`, values: s.T, color: "#1f6feb", width: 2,
+    ...solution.series.map((s, j) => ({
+      name: `T на ${Number((s.depth * 100).toPrecision(6))} см`, values: s.T,
+      color: ["#1f6feb", "#8250df", "#1a7f37", "#0a7c8c", "#bc4c00"][j % 5], width: 2,
     })),
   ] : [];
 
@@ -117,7 +120,14 @@ export default function MulchPage() {
 
       <section className="results-column">
         <div className="panel results">
-          <h2>Результати{solvedProblem && `: ${describe(solvedProblem)}`}</h2>
+          <div className="panel-header">
+            <h2>Результати{solvedProblem && `: ${describe(solvedProblem)}`}</h2>
+            {solution?.result_file && (
+              <a className="button-link" href={resultUrl(solution.result_file)} download>
+                Завантажити Excel
+              </a>
+            )}
+          </div>
           {error && <pre className="error">{error}</pre>}
           {!solution && !error && (
             <p className="placeholder">
@@ -180,6 +190,10 @@ export default function MulchPage() {
                     <td>{r.steps}</td>
                     <td>{f(r.iterations, 1)}</td>
                     <td>
+                      {r.resultFile && (
+                        <a className="link" href={resultUrl(r.resultFile)} download
+                          title="Завантажити Excel">⬇</a>
+                      )}
                       <button type="button" className="link"
                         onClick={() => setRuns(runs.filter((x) => x.id !== r.id))}>✕</button>
                     </td>
