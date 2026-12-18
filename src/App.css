@@ -88,3 +88,52 @@ button:disabled { background: #8bb3f2; cursor: wait; }
   border-radius: 6px;
   font-family: inherit;
 }
+
+/* --- вкладки ------------------------------------------------------------ */
+.tabs { display: flex; gap: 4px; margin-top: 14px; border-bottom: 1px solid #d1d9e0; }
+.tab {
+  background: none;
+  color: #59636e;
+  border-radius: 6px 6px 0 0;
+  padding: 8px 14px;
+  border-bottom: 2px solid transparent;
+}
+.tab:hover { color: #1f2328; background: #eaeef2; }
+.tab.active { color: #1f6feb; border-bottom-color: #1f6feb; font-weight: 600; }
+
+/* --- сторінка мульчі ---------------------------------------------------- */
+.results-column { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.results h3 { font-size: 1rem; margin: 22px 0 6px; }
+.hint { font-size: 0.8rem; color: #59636e; margin: -4px 0 8px; }
+
+button.secondary {
+  background: #f6f8fa;
+  color: #1f2328;
+  border: 1px solid #d1d9e0;
+  width: 100%;
+  margin-top: 10px;
+}
+.panel-header button.secondary { width: auto; margin: 0; }
+button.link { background: none; color: #59636e; padding: 2px 6px; }
+button.link:hover { color: #cf222e; }
+
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.card {
+  border: 1px solid #eaeef2;
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.card span { font-size: 0.8rem; color: #59636e; }
+.card strong { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+
+.chart-toolbar { display: flex; justify-content: flex-end; font-size: 0.85rem; }
+.chart-toolbar select { width: auto; padding: 3px 6px; }
+
+.panel-header { display: flex; align-items: center; justify-content: space-between; }
+.panel-header h2 { margin: 0; font-size: 1.2rem; }
+table.compare { width: 100%; border-collapse: collapse; margin-top: 12px; font-variant-numeric: tabular-nums; }
+.compare th, .compare td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #eaeef2; }
+.compare th { font-size: 0.8rem; color: #59636e; font-weight: 600; }
