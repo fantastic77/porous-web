@@ -1,0 +1,90 @@
+:root {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: #1f2328;
+  background: #f4f6f8;
+  font-size: 15px;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+
+.app { max-width: 1280px; margin: 0 auto; padding: 24px; }
+
+header h1 { margin: 0; font-size: 1.6rem; }
+.subtitle { margin: 4px 0 20px; color: #59636e; }
+
+main {
+  display: grid;
+  grid-template-columns: 380px 1fr;
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+
+.panel {
+  background: #fff;
+  border: 1px solid #d1d9e0;
+  border-radius: 10px;
+  padding: 18px 20px;
+}
+.results h2 { margin-top: 0; font-size: 1.2rem; }
+
+.problem-form section { margin-bottom: 18px; }
+.problem-form h3 {
+  font-size: 0.95rem;
+  margin: 0 0 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #eaeef2;
+}
+
+.row { display: flex; gap: 10px; }
+.row > * { flex: 1; min-width: 0; }
+
+.field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.field-label { font-size: 0.82rem; color: #59636e; }
+
+input[type="number"], select {
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid #d1d9e0;
+  border-radius: 6px;
+  background: #fff;
+  width: 100%;
+}
+input[type="number"]:focus, select:focus { outline: 2px solid #1f6feb33; border-color: #1f6feb; }
+
+.boundary {
+  border: 1px solid #eaeef2;
+  border-radius: 8px;
+  padding: 8px 12px 2px;
+  margin: 0 0 10px;
+}
+.boundary legend { font-size: 0.85rem; padding: 0 4px; }
+
+button {
+  font: inherit;
+  padding: 8px 16px;
+  border: none;
+  border-radius: 6px;
+  background: #1f6feb;
+  color: #fff;
+  cursor: pointer;
+}
+button:disabled { background: #8bb3f2; cursor: wait; }
+.problem-form button[type="submit"] { width: 100%; padding: 10px; font-weight: 600; }
+
+.time-controls { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.time-controls input[type="range"] { flex: 1; }
+.time-label { min-width: 90px; font-variant-numeric: tabular-nums; }
+
+.placeholder { color: #59636e; }
+.meta { color: #59636e; font-size: 0.85rem; }
+.error {
+  white-space: pre-wrap;
+  background: #ffebe9;
+  border: 1px solid #ff818266;
+  color: #82071e;
+  padding: 10px 12px;
+  border-radius: 6px;
+  font-family: inherit;
+}
