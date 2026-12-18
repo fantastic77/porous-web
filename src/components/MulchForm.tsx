@@ -2,20 +2,30 @@ import type { FormEvent } from "react";
 import { MATERIAL_NAMES, type MulchHeatProblem, type MulchMaterial, type Scheme } from "../api";
 import NumberField from "./NumberField";
 
-interface MulchFormProps {
-  problem: MulchHeatProblem;
-  onChange: (problem: MulchHeatProblem) => void;
+interface MulchFormProps<P extends MulchHeatProblem> {
+  problem: P;
+  onChange: (problem: P) => void;
   onSubmit: () => void;
   loading: boolean;
+  loadingText?: string;     // напис на кнопці під час розрахунку
 }
 
 /** Множення без «хвостів» на кшталт 7.000000000000001 (для переведення м → см, мм). */
 const scale = (v: number, factor: number) => Number((v * factor).toPrecision(10));
 
-/** Форма задачі «ґрунт під мульчею». У формі — см і мм, в API — метри. */
-export default function MulchForm({ problem, onChange, onSubmit, loading }: MulchFormProps) {
-  const set = <K extends keyof MulchHeatProblem>(key: K) =>
-    (value: MulchHeatProblem[K]) => onChange({ ...problem, [key]: value });
+/** Форма задачі «ґрунт під мульчею». У формі — см і мм, в API — метри.
+ *
+ * Якщо в задачі є поля h_bottom і aerodynamic_resistance (зв'язана модель),
+ * форма показує і їх.
+ */
+export default function MulchForm<P extends MulchHeatProblem>({
+  problem, onChange, onSubmit, loading, loadingText = "Розрахунок…",
+}: MulchFormProps<P>) {
+  const set = <K extends keyof P>(key: K) =>
+    (value: P[K]) => onChange({ ...problem, [key]: value });
+  // Поля, що є лише в зв'язаній задачі
+  const coupled = "h_bottom" in problem && "aerodynamic_resistance" in problem;
+  const extra = problem as P & { h_bottom?: number; aerodynamic_resistance?: number };
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -62,6 +72,10 @@ export default function MulchForm({ problem, onChange, onSubmit, loading }: Mulc
           <NumberField label="Зсув фази, год" value={problem.phase_hours} min={0} max={24}
             onChange={set("phase_hours")} />
           <NumberField label="α, Вт/(м²·К)" value={problem.alpha} min={0} onChange={set("alpha")} />
+          {coupled && (
+            <NumberField label="r_a, с/м" value={extra.aerodynamic_resistance ?? 150} min={0}
+              onChange={(v) => onChange({ ...problem, aerodynamic_resistance: v })} />
+          )}
         </div>
         <p className="hint">T_a = T̄ + A·sin(2π(t − t₀)/24 год), φ_a = φ̄ − A_φ·sin(…)</p>
       </section>
@@ -70,8 +84,12 @@ export default function MulchForm({ problem, onChange, onSubmit, loading }: Mulc
         <h3>Ґрунт (суглинок) і сітка</h3>
         <div className="row">
           <NumberField label="Глибина L_s, м" value={problem.depth} min={0} onChange={set("depth")} />
-          <NumberField label="Напір h на поверхні, м" value={problem.h_top} max={0}
-            onChange={set("h_top")} />
+          <NumberField label={coupled ? "h(0) на старті, м" : "Напір h на поверхні, м"}
+            value={problem.h_top} max={0} onChange={set("h_top")} />
+          {coupled && (
+            <NumberField label="h_b внизу, м" value={extra.h_bottom ?? -0.5} max={0}
+              onChange={(v) => onChange({ ...problem, h_bottom: v })} />
+          )}
         </div>
         <div className="row">
           <NumberField label="Кількість елементів" value={problem.n_elements} step={1} min={5}
@@ -79,7 +97,11 @@ export default function MulchForm({ problem, onChange, onSubmit, loading }: Mulc
           <NumberField label="Перший елемент, мм" value={scale(problem.first_element, 1000)} min={0}
             onChange={(v) => set("first_element")(v / 1000)} />
         </div>
-        <p className="hint">Вологість θ(x) = θ(h_top + x) за ван Генухтеном, не змінюється в часі.</p>
+        <p className="hint">
+          {coupled
+            ? "Початковий напір h(x, 0) = h(0) + x; вологість змінюється в часі (рівняння Річардса)."
+            : "Вологість θ(x) = θ(h_top + x) за ван Генухтеном, не змінюється в часі."}
+        </p>
       </section>
 
       <section>
@@ -94,7 +116,7 @@ export default function MulchForm({ problem, onChange, onSubmit, loading }: Mulc
       <section>
         <h3>Розрахунок</h3>
         <div className="row">
-          <NumberField label="Тривалість, діб" value={problem.days} min={0} max={30}
+          <NumberField label="Тривалість, діб" value={problem.days} min={0} max={coupled ? 15 : 30}
             onChange={set("days")} />
           <NumberField label="Глибина для графіка, см" value={scale(problem.series_depths[0] ?? 0, 100)}
             min={0} onChange={(v) => set("series_depths")([v / 100])} />
@@ -109,7 +131,7 @@ export default function MulchForm({ problem, onChange, onSubmit, loading }: Mulc
       </section>
 
       <button type="submit" disabled={loading}>
-        {loading ? "Розрахунок…" : "Розрахувати"}
+        {loading ? loadingText : "Розрахувати"}
       </button>
     </form>
   );

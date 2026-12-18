@@ -1,16 +1,24 @@
 import { useState } from "react";
+import CoupledPage from "./pages/CoupledPage";
 import HeatPage from "./pages/HeatPage";
 import MulchPage from "./pages/MulchPage";
 
 const TABS = {
-  mulch: { title: "Ґрунт під мульчею", subtitle: "Теплоперенесення з балансовою граничною умовою" },
+  coupled: {
+    title: "Ґрунт під мульчею",
+    subtitle: "Зв'язане тепло- і вологоперенесення з балансовими граничними умовами",
+  },
+  temperature: {
+    title: "Температура",
+    subtitle: "Лише теплоперенесення під мульчею; вологість ґрунту задана",
+  },
   heat: { title: "Тестова задача", subtitle: "Лінійне рівняння c ∂u/∂t = ∂/∂x(λ ∂u/∂x) + f" },
 } as const;
 
 type Tab = keyof typeof TABS;
 
 export default function App() {
-  const [tab, setTab] = useState<Tab>("mulch");
+  const [tab, setTab] = useState<Tab>("coupled");
 
   return (
     <div className="app">
@@ -27,8 +35,9 @@ export default function App() {
         <p className="subtitle">{TABS[tab].subtitle} · метод скінченних елементів</p>
       </header>
 
-      {/* Обидві сторінки лишаються змонтованими, тож результати не зникають при перемиканні */}
-      <div hidden={tab !== "mulch"}><MulchPage /></div>
+      {/* Усі сторінки лишаються змонтованими, тож результати не зникають при перемиканні */}
+      <div hidden={tab !== "coupled"}><CoupledPage /></div>
+      <div hidden={tab !== "temperature"}><MulchPage /></div>
       <div hidden={tab !== "heat"}><HeatPage /></div>
     </div>
   );

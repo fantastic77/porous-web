@@ -131,3 +131,27 @@ export interface MulchHeatSolution {
 export function solveMulchHeat(problem: MulchHeatProblem): Promise<MulchHeatSolution> {
   return postJson<MulchHeatSolution>("/api/mulch/heat", problem);
 }
+
+// --- Зв'язане тепло- і вологоперенесення під мульчею ----------------------
+
+export interface MulchCoupledProblem extends MulchHeatProblem {
+  h_bottom: number;
+  aerodynamic_resistance: number;
+}
+
+export interface MulchCoupledSolution extends MulchHeatSolution {
+  theta_profiles: number[][];
+  evaporation: number[];
+  evaporation_rate: number[];
+  hydraulic_resistance: number[];
+  summary: MulchHeatSolution["summary"] & {
+    evaporation_total: number;
+    evaporation_first_day: number;
+    drainage_total: number;
+    mass_balance_error: number;
+  };
+}
+
+export function solveMulchCoupled(problem: MulchCoupledProblem): Promise<MulchCoupledSolution> {
+  return postJson<MulchCoupledSolution>("/api/mulch/coupled", problem);
+}
